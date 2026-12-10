@@ -1,17 +1,19 @@
-# Atlas Fraud Platform : stack locale de départ
+# Atlas Fraud Platform : stack locale
 #
-# Démarrage de base (Postgres) :
+# Services de base (Postgres) :
 #   docker compose up -d
-# Avec Airflow et Spark (profil "batch") :
-#   docker compose --profile batch up -d
+# Airflow (le job Silver tourne avec Spark en mode local, dans le conteneur Airflow) :
+#   docker compose --profile batch up -d --build
+# Cluster Spark autonome (optionnel, consomme environ 2 Go de mémoire) :
+#   docker compose --profile cluster up -d
 # Arrêt (les données sont conservées) :
-#   docker compose --profile batch down
+#   docker compose --profile batch --profile cluster down
 #
-# Le Lakehouse (Bronze / Silver / Gold) est stocké dans le dossier local ./lakehouse,
-# partagé entre Airflow et Spark.
+# Le Lakehouse (Bronze / Silver / quarantaine) est stocké dans ./lakehouse.
 
 x-airflow-common: &airflow-common
-  image: apache/airflow:2.10.5
+  build: ./infra/docker/airflow
+  image: atlas-airflow:2.10.5
   environment: &airflow-env
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow
@@ -19,9 +21,16 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
     LAKEHOUSE_PATH: /lakehouse
+    GENERATED_DATA_PATH: /data/generated
+    SPARK_JOBS_PATH: /opt/airflow/spark-jobs
+    SPARK_DRIVER_MEMORY: 1g
+    # Sel de pseudonymisation : au moins 16 caractères, défini dans .env
+    PSEUDONYMIZATION_SALT: ${PSEUDONYMIZATION_SALT:-}
   volumes:
     - ./ingestion/airflow/dags:/opt/airflow/dags
+    - ./transform/spark:/opt/airflow/spark-jobs:ro
     - ./lakehouse:/lakehouse
+    - ./data/generated:/data/generated:ro
     - airflow-logs:/opt/airflow/logs
   depends_on:
     postgres:
@@ -78,18 +87,22 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
 
+  # Le scheduler exécute les tâches (LocalExecutor), donc aussi le job Spark en mode local :
+  # il a besoin de plus de mémoire que le webserver.
   airflow-scheduler:
     <<: *airflow-common
     container_name: atlas-airflow-scheduler
     profiles: ["batch"]
     command: scheduler
-    mem_limit: 1536m
+    mem_limit: 3072m
     restart: unless-stopped
+
+  # ---------- Cluster Spark autonome (optionnel, profil "cluster") ----------
 
   spark-master:
     image: apache/spark:3.5.3
     container_name: atlas-spark-master
-    profiles: ["batch"]
+    profiles: ["cluster"]
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master --host spark-master
     ports:
       - "8081:8080"
@@ -102,7 +115,7 @@ services:
   spark-worker:
     image: apache/spark:3.5.3
     container_name: atlas-spark-worker
-    profiles: ["batch"]
+    profiles: ["cluster"]
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077 --memory 1G --cores 2
     depends_on:
       - spark-master
