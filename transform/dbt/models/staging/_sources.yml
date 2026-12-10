@@ -1,0 +1,25 @@
+version: 2
+
+# Tables chargées par gold_loader.py dans le schéma "silver" de la base warehouse.
+# Elles sont des copies exactes de lakehouse/silver (rechargement complet à chaque exécution).
+sources:
+  - name: silver
+    schema: silver
+    description: "Copie de la couche Silver (Parquet) dans Postgres. Données synthétiques."
+    tables:
+      - name: customers
+        description: "Clients nettoyés et pseudonymisés (pas de nom, année de naissance seulement)."
+      - name: accounts
+        description: "Comptes bancaires ; l'IBAN n'existe que haché."
+      - name: merchants
+        description: "Marchands avec leur niveau de risque."
+      - name: transactions
+        description: "Transactions par carte valides (les lignes rejetées sont en quarantaine, non chargées)."
+      - name: policies
+        description: "Contrats d'assurance (auto, habitation) avec prime annuelle."
+      - name: claims
+        description: "Sinistres déclarés sur les contrats."
+      - name: quality_report
+        description: "Rapport du dernier job Silver (latest.json), une ligne par table."
+      - name: quality_reject_reasons
+        description: "Rapport du dernier job Silver, une ligne par table et raison de rejet."

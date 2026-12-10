@@ -1,0 +1,36 @@
+# Projet dbt de la couche Gold : Silver (déjà chargé dans Postgres) -> étoile + KPI.
+name: atlas_gold
+version: "1.0.0"
+config-version: 2
+profile: atlas
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+vars:
+  # Année de référence pour les tranches d'âge (fixe, pour des résultats reproductibles)
+  reference_year: 2026
+  # Pays de la banque : une transaction ailleurs est "à l'étranger"
+  home_country: "MA"
+
+models:
+  atlas_gold:
+    # staging : de simples vues qui renomment et sélectionnent les colonnes de Silver
+    staging:
+      +schema: staging
+      +materialized: view
+    # marts : le modèle en étoile, stocké en tables pour des requêtes rapides
+    marts:
+      +schema: gold
+      +materialized: table
+    # kpi : indicateurs pré-calculés, lus directement par Superset
+    kpi:
+      +schema: gold
+      +materialized: table
+
+flags:
+  # pas d'envoi de statistiques d'usage à dbt Labs
+  send_anonymous_usage_stats: false

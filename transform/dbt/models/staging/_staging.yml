@@ -1,0 +1,44 @@
+version: 2
+
+# Les tests de clés sont faits dès le staging : si Silver change, on le voit ici en premier.
+models:
+  - name: stg_customers
+    description: "Clients, sans aucune donnée personnelle (ni en clair, ni hachée)."
+    columns:
+      - name: client_id
+        description: "Identifiant technique du client."
+        data_tests: [unique, not_null]
+  - name: stg_accounts
+    description: "Comptes bancaires, sans IBAN."
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: client_id
+        data_tests: [not_null]
+  - name: stg_merchants
+    description: "Marchands."
+    columns:
+      - name: merchant_id
+        data_tests: [unique, not_null]
+  - name: stg_transactions
+    description: "Transactions valides."
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+  - name: stg_policies
+    description: "Contrats d'assurance."
+    columns:
+      - name: policy_id
+        data_tests: [unique, not_null]
+  - name: stg_claims
+    description: "Sinistres."
+    columns:
+      - name: claim_id
+        data_tests: [unique, not_null]
+  - name: stg_quality_report
+    description: "Comptages du dernier job Silver, par table."
+    columns:
+      - name: table_name
+        data_tests: [unique, not_null]
+  - name: stg_quality_reject_reasons
+    description: "Rejets du dernier job Silver, par table et raison."
