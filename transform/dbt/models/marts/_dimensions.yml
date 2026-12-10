@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: dim_client
+    description: "Une ligne par client. Pseudonymisé : ni nom, ni CIN, ni contact, ni date de naissance."
+    columns:
+      - name: client_id
+        description: "Clé du client."
+        data_tests: [unique, not_null]
+      - name: birth_year
+        description: "Année de naissance (seule information d'âge conservée)."
+      - name: age_band
+        description: "Tranche d'âge calculée avec l'année de référence du projet (var reference_year)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['18-24', '25-34', '35-49', '50-64', '65+', 'inconnu']
+      - name: city
+        description: "Ville de résidence."
+      - name: segment
+        description: "Segment commercial."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['retail', 'premium', 'pro']
+      - name: created_at
+        description: "Date d'entrée en relation."
+
+  - name: dim_account
+    description: "Une ligne par compte bancaire. Relie chaque transaction à son client."
+    columns:
+      - name: account_id
+        description: "Clé du compte."
+        data_tests: [unique, not_null]
+      - name: client_id
+        description: "Client titulaire du compte."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_client')
+                field: client_id
+      - name: account_type
+        description: "Type de compte."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['courant', 'epargne']
+      - name: opened_at
+        description: "Date d'ouverture."
+
+  - name: dim_merchant
+    description: "Une ligne par marchand."
+    columns:
+      - name: merchant_id
+        description: "Clé du marchand."
+        data_tests: [unique, not_null]
+      - name: merchant_name
+        description: "Raison sociale (fictive)."
+      - name: category
+        description: "Catégorie d'activité."
+        data_tests: [not_null]
+      - name: city
+        description: "Ville du marchand."
+      - name: risk_level
+        description: "Niveau de risque fraude attribué au marchand."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['low', 'medium', 'high']
+      - name: is_risky
+        description: "Vrai si risk_level = 'high' (utilisé par la règle « marchand à risque »)."
+
+  - name: dim_date
+    description: "Calendrier : un jour par ligne, du premier au dernier jour couvert par les faits."
+    columns:
+      - name: date_key
+        description: "Clé au format AAAAMMJJ."
+        data_tests: [unique, not_null]
+      - name: date_day
+        description: "La date."
+        data_tests: [unique, not_null]
+      - name: year
+        description: "Année."
+      - name: quarter
+        description: "Trimestre (1 à 4)."
+      - name: month
+        description: "Mois (1 à 12)."
+      - name: month_name
+        description: "Nom du mois en français."
+      - name: day_of_week
+        description: "Jour de la semaine ISO : 1 = lundi, 7 = dimanche."
+      - name: day_name
+        description: "Nom du jour en français."
+      - name: is_weekend
+        description: "Vrai le samedi et le dimanche."
