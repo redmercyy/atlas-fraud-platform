@@ -4,6 +4,8 @@ DAG Silver : lance le job PySpark qui nettoie Bronze, puis contrôle le résulta
     check_bronze ──► silver_transform ──► validate_silver
 
 Déclenchement manuel pour l'instant (schedule=None).
+Quand validate_silver réussit, le Dataset SILVER_DATASET est mis à jour,
+ce qui lance automatiquement le DAG gold_transformation.
 """
 import json
 import os
@@ -14,6 +16,7 @@ from airflow.operators.bash import BashOperator
 from airflow.operators.python import PythonOperator
 
 import silver_checks as sc
+from atlas_datasets import SILVER_DATASET
 from bronze_loader import TABLES
 
 LAKEHOUSE = os.environ.get("LAKEHOUSE_PATH", "/lakehouse")
@@ -59,6 +62,10 @@ with DAG(
         execution_timeout=timedelta(minutes=20),
     )
 
-    validate_silver = PythonOperator(task_id="validate_silver", python_callable=_validate_silver)
+    validate_silver = PythonOperator(
+        task_id="validate_silver",
+        python_callable=_validate_silver,
+        outlets=[SILVER_DATASET],  # succès -> déclenche le DAG Gold
+    )
 
     check_bronze >> silver_transform >> validate_silver

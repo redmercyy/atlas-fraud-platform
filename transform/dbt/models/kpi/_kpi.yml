@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: kpi_fraud_daily
+    description: "Fraude par jour : volume, taux de fraude, montant à risque (transactions étiquetées fraude)."
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+      - name: date_day
+        description: "Jour."
+      - name: nb_transactions
+        description: "Nombre de transactions valides du jour."
+      - name: nb_fraud
+        description: "Nombre de transactions étiquetées fraude."
+      - name: fraud_rate
+        description: "nb_fraud / nb_transactions."
+      - name: amount_total_mad
+        description: "Montant total des transactions (MAD)."
+      - name: amount_at_risk_mad
+        description: "Montant total des transactions frauduleuses (MAD)."
+      - name: amount_at_risk_share
+        description: "Part du montant total qui est à risque."
+
+  - name: kpi_fraud_breakdown
+    description: "Fraude par canal, pays et niveau de risque du marchand, sur toute la période (format long)."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [dimension, dimension_value]
+    columns:
+      - name: dimension
+        description: "Axe d'analyse : channel, country ou merchant_risk."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['channel', 'country', 'merchant_risk']
+      - name: dimension_value
+        description: "Valeur de l'axe (ex. ONLINE, FR, high)."
+        data_tests: [not_null]
+      - name: nb_transactions
+        description: "Nombre de transactions."
+      - name: nb_fraud
+        description: "Nombre de fraudes."
+      - name: fraud_rate
+        description: "nb_fraud / nb_transactions."
+      - name: amount_at_risk_mad
+        description: "Montant des transactions frauduleuses (MAD)."
+
+  - name: kpi_loss_ratio
+    description: >
+      Ratio sinistres / primes (S/P) par produit et au total. Simplification : sinistres non rejetés
+      de la période observée divisés par les primes annuelles du portefeuille (pas de prorata).
+    columns:
+      - name: product
+        description: "auto, habitation ou total."
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['auto', 'habitation', 'total']
+      - name: nb_policies
+        description: "Nombre de contrats."
+      - name: premiums_mad
+        description: "Somme des primes annuelles (MAD)."
+      - name: nb_claims
+        description: "Nombre de sinistres non rejetés."
+      - name: claims_mad
+        description: "Montant des sinistres non rejetés (MAD)."
+      - name: loss_ratio
+        description: "claims_mad / premiums_mad."
+        data_tests: [not_null]
+      - name: period_start
+        description: "Premier sinistre de la période."
+      - name: period_end
+        description: "Dernier sinistre de la période."
+
+  - name: kpi_data_quality
+    description: "Taux de rejet par table lors du dernier job Silver (source : latest.json)."
+    columns:
+      - name: table_name
+        data_tests: [unique, not_null]
+      - name: run_at
+        description: "Date d'exécution du job Silver."
+      - name: rows_bronze
+        description: "Lignes lues dans Bronze (peut être un multiple de la source, voir CLAUDE.md)."
+      - name: rows_after_dedup
+        description: "Lignes après dédoublonnage."
+      - name: duplicates_removed
+        description: "Doublons supprimés."
+      - name: rows_silver
+        description: "Lignes valides écrites dans Silver."
+      - name: rows_rejected
+        description: "Lignes envoyées en quarantaine."
+      - name: rejection_rate
+        description: "rows_rejected / rows_after_dedup."
+        data_tests: [not_null]
+
+  - name: kpi_data_quality_reasons
+    description: "Rejets du dernier job Silver par table et raison."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [table_name, reject_reason]
+    columns:
+      - name: table_name
+        description: "Table Silver."
+      - name: reject_reason
+        description: "Raison du rejet (ex. missing_merchant)."
+      - name: rows_rejected
+        description: "Lignes rejetées pour cette raison."
+      - name: share_of_rows
+        description: "rows_rejected / lignes après dédoublonnage."

@@ -10,6 +10,7 @@
 #   docker compose --profile batch --profile cluster down
 #
 # Le Lakehouse (Bronze / Silver / quarantaine) est stocké dans ./lakehouse.
+# La couche Gold est dans Postgres, base "warehouse" (schémas silver, staging, gold).
 
 x-airflow-common: &airflow-common
   build: ./infra/docker/airflow
@@ -26,9 +27,21 @@ x-airflow-common: &airflow-common
     SPARK_DRIVER_MEMORY: 1g
     # Sel de pseudonymisation : au moins 16 caractères, défini dans .env
     PSEUDONYMIZATION_SALT: ${PSEUDONYMIZATION_SALT:-}
+    # Couche Gold : base "warehouse" (mêmes identifiants que Postgres, lus dans .env)
+    WAREHOUSE_HOST: postgres
+    WAREHOUSE_PORT: "5432"
+    WAREHOUSE_DB: warehouse
+    WAREHOUSE_USER: ${POSTGRES_USER}
+    WAREHOUSE_PASSWORD: ${POSTGRES_PASSWORD}
+    DBT_PROJECT_DIR: /opt/airflow/dbt
+    DBT_BIN: /opt/dbt-venv/bin/dbt
+    # dbt écrit ses fichiers de travail hors du dossier monté (qui reste en lecture seule)
+    DBT_TARGET_PATH: /tmp/dbt/target
+    DBT_LOG_PATH: /tmp/dbt/logs
   volumes:
     - ./ingestion/airflow/dags:/opt/airflow/dags
     - ./transform/spark:/opt/airflow/spark-jobs:ro
+    - ./transform/dbt:/opt/airflow/dbt:ro
     - ./lakehouse:/lakehouse
     - ./data/generated:/data/generated:ro
     - airflow-logs:/opt/airflow/logs

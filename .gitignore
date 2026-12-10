@@ -224,3 +224,9 @@ __marimo__/
 lakehouse/
 data/generated/
 lakehouse/
+
+# dbt : fichiers générés
+transform/dbt/target/
+transform/dbt/logs/
+transform/dbt/dbt_packages/
+transform/dbt/.user.yml
