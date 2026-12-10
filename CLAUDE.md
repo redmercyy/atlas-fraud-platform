@@ -69,6 +69,30 @@ docker run --rm -v "%cd%":/work -w /work --entrypoint bash atlas-airflow:2.10.5 
 
 ## Status and next steps
 
-Done: scoping note, Docker stack, generator, Bronze DAG, Silver job + DAG + checks, tests.
-Next: quality checks, Gold with dbt (fact_transaction, dim_client, dim_merchant, dim_date, loss-ratio KPI),
-Kafka producer + fraud rules, ML score, Superset dashboard, business case, README, demo video.
+Done and verified on the owner's PC: scoping note, Docker stack, generator, Bronze DAG, Silver job + DAG + checks,
+51 tests. The Silver DAG ran successfully in Airflow.
+
+Reference numbers (seeded generator, `transactions`): 300,000 unique rows, 297,607 valid in Silver,
+2,393 quarantined (1,500 missing merchant, 600 missing amount, 300 non-positive amount), about 1,500 frauds.
+
+Known behaviours (not bugs):
+- Bronze keeps one partition per ingestion date. Running the DAG on two different days stores the data twice;
+  Silver deduplicates by key and keeps the latest ingestion. `rows_bronze` in `latest.json` can therefore be a multiple
+  of the source row count.
+- Silver needs `PSEUDONYMIZATION_SALT` (16+ characters, no spaces) in `.env`. Do not change it once data has been produced.
+
+Next: Gold with dbt, then quality checks, Kafka producer + fraud rules, ML score, Superset dashboard,
+business case, README, demo video.
+
+## Gold layer brief (next task)
+
+- Inputs: `lakehouse/silver/*` (Parquet, typed, pseudonymized). Do not read Bronze or the quarantine for business tables.
+- Target: propose where Gold lives (default idea: Postgres database `warehouse`, which already exists) and how Silver
+  Parquet is loaded into it. Keep memory use low (WSL2 budget about 6 GB).
+- Star schema: `fact_transaction`, `fact_claim`, `dim_client`, `dim_merchant`, `dim_account`, `dim_date`.
+- KPIs: fraud rate, amount at risk, fraud by channel/country/merchant risk, loss ratio (claims / premiums), data quality
+  rejection rate from `silver/_reports/latest.json`.
+- dbt tests on keys, relationships, accepted values and not-null. No clear personal data in Gold.
+- Orchestrate with a new Airflow DAG `gold_transformation` that runs after Silver. Keep logic out of the DAG file.
+- Workflow: propose a plan first and wait for approval; small commits on a branch (`gold-layer`); explain each choice
+  in two sentences; never print `.env`.
