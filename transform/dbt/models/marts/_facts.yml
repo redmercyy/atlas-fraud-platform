@@ -1,0 +1,118 @@
+version: 2
+
+models:
+  - name: fact_transaction
+    description: "Une ligne par transaction par carte valide (période simulée, données synthétiques)."
+    columns:
+      - name: transaction_id
+        description: "Clé de la transaction."
+        data_tests: [unique, not_null]
+      - name: date_key
+        description: "Jour de la transaction (AAAAMMJJ)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: account_id
+        description: "Compte débité."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: client_id
+        description: "Client titulaire du compte (via dim_account)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_client')
+                field: client_id
+      - name: merchant_id
+        description: "Marchand."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_merchant')
+                field: merchant_id
+      - name: event_time
+        description: "Date et heure de la transaction (heure locale)."
+        data_tests: [not_null]
+      - name: event_hour
+        description: "Heure de la journée (0 à 23)."
+      - name: amount_mad
+        description: "Montant en dirhams (MAD), toujours positif."
+        data_tests: [not_null]
+      - name: channel
+        description: "Canal : terminal de paiement, en ligne ou distributeur."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['POS', 'ONLINE', 'ATM']
+      - name: country
+        description: "Pays de la transaction (code ISO à deux lettres)."
+        data_tests: [not_null]
+      - name: is_foreign
+        description: "Vrai si la transaction a lieu hors du Maroc (var home_country)."
+      - name: is_night
+        description: "Vrai entre minuit et 5 h 59."
+      - name: is_fraud
+        description: "Étiquette de fraude de la source : 1 = fraude, 0 = normale."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+  - name: fact_claim
+    description: "Une ligne par sinistre d'assurance, avec le produit et le client du contrat."
+    columns:
+      - name: claim_id
+        description: "Clé du sinistre."
+        data_tests: [unique, not_null]
+      - name: date_key
+        description: "Jour de déclaration du sinistre (AAAAMMJJ)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: policy_id
+        description: "Contrat concerné."
+        data_tests: [not_null]
+      - name: client_id
+        description: "Assuré."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_client')
+                field: client_id
+      - name: product
+        description: "Produit d'assurance."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['auto', 'habitation']
+      - name: policy_start_date
+        description: "Date de début du contrat."
+      - name: claim_date
+        description: "Date de déclaration."
+      - name: claim_amount_mad
+        description: "Montant du sinistre en dirhams."
+        data_tests: [not_null]
+      - name: status
+        description: "Statut : ouvert, clos ou rejete (un sinistre rejeté n'est pas payé)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ouvert', 'clos', 'rejete']
